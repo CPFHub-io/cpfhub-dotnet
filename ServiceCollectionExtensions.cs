@@ -4,24 +4,16 @@ namespace CPFHub;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddCPFHub(this IServiceCollection services, string apiKey)
+    /// <summary>Registers <see cref="ICPFHubClient"/> as a typed HttpClient.</summary>
+    public static IHttpClientBuilder AddCPFHub(this IServiceCollection services, string apiKey) =>
+        services.AddCPFHub(o => o.ApiKey = apiKey);
+
+    /// <summary>Registers <see cref="ICPFHubClient"/> as a typed HttpClient with custom options.</summary>
+    public static IHttpClientBuilder AddCPFHub(this IServiceCollection services, Action<CPFHubOptions> configure)
     {
-        services.AddHttpClient<ICPFHubClient, CPFHubClient>(client =>
-        {
-            // Configuration is handled in the constructor
-        })
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            // Optional: Add custom handler configuration here
-        });
-
-        services.AddSingleton<ICPFHubClient>(sp => 
-        {
-            var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
-            var httpClient = httpClientFactory.CreateClient(nameof(ICPFHubClient));
-            return new CPFHubClient(httpClient, apiKey);
-        });
-
-        return services;
+        var options = new CPFHubOptions();
+        configure(options);
+        services.AddSingleton(options);
+        return services.AddHttpClient<ICPFHubClient, CPFHubClient>();
     }
 }

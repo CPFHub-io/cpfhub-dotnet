@@ -1,30 +1,39 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net6.0;net7.0;net8.0</TargetFrameworks>
+    <TargetFrameworks>net6.0;net8.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <!-- NuGet metadata -->
     <PackageId>CPFHub</PackageId>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
     <Authors>CPFHub.io</Authors>
     <Company>CPFHub.io</Company>
     <Product>CPFHub .NET SDK</Product>
-    <Description>Official .NET SDK for CPFHub.io — Brazilian CPF lookup API. Get name, gender and date of birth from any CPF in ~300ms. Supports ASP.NET Core, Minimal API, F# and VB.NET.</Description>
-    <PackageTags>cpf;cpf-api;cpf-lookup;cpf-validation;cpfhub;brazil;brasil;receita-federal;sdk;fintech;kyc;identity-verification;onboarding;lgpd;dotnet;csharp;aspnetcore</PackageTags>
-    <PackageProjectUrl>https://cpfhub.io</PackageProjectUrl>
+    <Description>Official .NET SDK for the CPFHub.io Brazilian CPF API: simple lookup (name, gender, birth date) and real-time Receita Federal check (situação cadastral, death year). ASP.NET Core DI support.</Description>
+    <PackageTags>cpf;cpf-api;api-cpf;consulta-cpf;cpf-lookup;cpf-validation;situacao-cadastral;receita-federal;brazil;brasil;cpfhub;sdk;fraud-prevention;onboarding;dotnet;csharp;aspnetcore</PackageTags>
+    <PackageProjectUrl>https://github.com/cpfhub/cpfhub-dotnet</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>https://github.com/cpfhub/cpfhub-dotnet/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <RepositoryUrl>https://github.com/cpfhub/cpfhub-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <!-- <PackageIcon>icon.png</PackageIcon> -->
     <Copyright>Copyright © CPFHub.io</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The test project lives in tests/ and must not be compiled into the library. -->
+    <Compile Remove="tests/**" />
+    <None Remove="tests/**" />
     <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CPFHub.Tests" />
   </ItemGroup>
 
   <ItemGroup>

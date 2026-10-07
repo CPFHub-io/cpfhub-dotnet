@@ -1,518 +1,155 @@
-# cpfhub-dotnet: .NET SDK for CPFHub.io
+# CPFHub.io .NET SDK: Brazilian CPF lookup API
 
-🇺🇸 **English** | [🇧🇷 Português](#português)
-
-**Official .NET SDK for [CPFHub.io](https://cpfhub.io) — Brazilian CPF Lookup API**
+🇺🇸 English · [🇧🇷 Português](#-português)
 
 [![NuGet](https://img.shields.io/nuget/v/CPFHub)](https://www.nuget.org/packages/CPFHub)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://github.com/cpfhub/cpfhub-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/cpfhub/cpfhub-dotnet/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
----
+Official .NET (C#) client for [CPFHub.io](https://www.cpfhub.io), the Brazilian CPF lookup API:
 
-## What is CPFHub.io?
+- **Simple lookup** (`GET /cpf/{cpf}`): name, gender and birth date for a CPF. About 150 ms typical (not an SLA). 1 credit per CPF found; not found is free.
+- **Real-time Receita Federal check** (`POST /cpf/realtime`): situação cadastral (registration status), death year and official proof, straight from Receita Federal. About 1 s typical (not an SLA). 1.5 credits, only on success.
+- **Bulk** (`POST /cpf/bulk`): up to 10,000 CPFs per job (simple lookup). **Quota** (`GET /quota`): credits and plan, free.
 
-CPFHub.io is a REST API that returns name, gender, and date of birth from any Brazilian CPF number — in ~300ms, with 99.9% uptime and full LGPD compliance.
+**6,000+ companies · 30M+ CPFs · Free plan: 50 credits/month, no credit card**
 
-**10M+ CPFs queried · 1,300+ active companies · 99.9% uptime**
-
----
-
-## Installation
+## Install
 
 ```bash
 dotnet add package CPFHub
 ```
 
-Or via the NuGet Package Manager:
+.NET 6 and 8. Works with ASP.NET Core dependency injection.
 
-```
-Install-Package CPFHub
-```
-
----
-
-## Quick Start
+## Quick start
 
 ```csharp
 using CPFHub;
 
-var client = new CPFHubClient("YOUR_API_KEY");
+var client = new CPFHubClient(new HttpClient(), Environment.GetEnvironmentVariable("CPFHUB_API_KEY")!);
 
-var result = await client.LookupAsync("00000000000");
-
-Console.WriteLine(result.Name);      // "Fulano de Tal"
-Console.WriteLine(result.Gender);    // "M"
-Console.WriteLine(result.BirthDate); // "15/06/1990"
+var person = await client.LookupAsync("123.456.789-09");
+Console.WriteLine($"{person.Name} {person.Gender} {person.BirthDate}"); // Fulano de Tal M 15/06/1990
 ```
 
-Get your free API key at [app.cpfhub.io](https://app.cpfhub.io) — no credit card required.
-
----
-
-## curl Example
-
-```bash
-curl -X GET "https://api.cpfhub.io/cpf/12345678909" \
-  -H "x-api-key: YOUR_API_KEY"
-```
-
-**Response:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "cpf": "12345678909",
-    "name": "Fulano de Tal",
-    "nameUpper": "FULANO DE TAL",
-    "gender": "M",
-    "birthDate": "15/06/1990",
-    "day": 15,
-    "month": 6,
-    "year": 1990
-  }
-}
-```
-
----
-
-## API Reference
-
-### `new CPFHubClient(string apiKey, CPFHubOptions? options = null)`
+ASP.NET Core:
 
 ```csharp
-var options = new CPFHubOptions
-{
-    Timeout = TimeSpan.FromSeconds(5),
-    BaseUrl = "https://api.cpfhub.io"
-};
+builder.Services.AddCPFHub(builder.Configuration["CPFHub:ApiKey"]!);
 
-var client = new CPFHubClient("YOUR_API_KEY", options);
+app.MapGet("/cpf/{cpf}", async (string cpf, ICPFHubClient cpfhub) => await cpfhub.LookupAsync(cpf));
 ```
 
-### `client.LookupAsync(string cpf, CancellationToken ct = default) → Task<CPFResult>`
-
-Looks up a CPF and returns the associated identity data.
-
-Accepts CPF with or without formatting (`000.000.000-00` or `00000000000`).
-
-#### `CPFResult` properties
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `Cpf` | `string` | CPF number (digits only) |
-| `Name` | `string` | Full name — `"Fulano de Tal"` |
-| `NameUpper` | `string` | Full name in uppercase |
-| `Gender` | `string` | `"M"` or `"F"` |
-| `BirthDate` | `string` | Date of birth — `"DD/MM/YYYY"` |
-| `Day` | `int` | Birth day |
-| `Month` | `int` | Birth month |
-| `Year` | `int` | Birth year |
-
----
-
-## Error Handling
+## Real-time check at Receita Federal
 
 ```csharp
-using CPFHub;
-using CPFHub.Exceptions;
+var r = await client.LookupRealtimeAsync("12345678909", "15/06/1990"); // also "15061990" or "1990-06-15"
 
-var client = new CPFHubClient("YOUR_API_KEY");
+Console.WriteLine(r.Situation);   // "REGULAR"
+Console.WriteLine(r.IsRegular);   // true
+Console.WriteLine(r.DeathYear);   // null (null is NOT proof of life)
+Console.WriteLine(r.ControlCode); // optional proof field
+```
 
+| `situation` | Meaning |
+|---|---|
+| `REGULAR` | In good standing (the only status with no pending issues) |
+| `PENDENTE DE REGULARIZAÇÃO` | Missing tax return or registration update |
+| `SUSPENSA` | Incorrect or incomplete registration |
+| `CANCELADA` | Registration closed |
+| `NULA` | Annulled |
+| `TITULAR FALECIDO` | Death recorded |
+
+- The death year is always present: an integer or null. Null is **not** proof of life.
+- Proof fields (emission date and time, control code, `validationUrl`, `validationHtmlUrl`) are optional. `validationHtmlUrl` is a public link to personal data: keep it server-side.
+- The SDK uses a 60 s timeout for this call and **never retries automatically**. `422` (e.g. birth date mismatch), `429`, `502` and `503` are not billed, so you can retry those after a few seconds. After a timeout, don't retry blindly: the POST is not idempotent and may already have been billed. Check the quota first.
+
+## Bulk
+
+```csharp
+var job = await client.BulkSubmitAsync(new[] { "12345678909", "11144477735" }, fileName: "customers.csv");
+var status = await client.BulkWaitAsync(job.JobId); // polls GET /cpf/bulk/{jobId}
+foreach (var row in status.Cpfs) Console.WriteLine($"{row.Cpf} {row.Found} {row.Name}");
+
+var quota = await client.QuotaAsync();
+Console.WriteLine($"{quota.Plan}: {quota.RemainingCredits} credits");
+```
+
+Real-time has no batch: call it CPF by CPF (default limit 5/min).
+
+## Errors
+
+```csharp
 try
 {
-    var result = await client.LookupAsync("00000000000");
-    Console.WriteLine(result.Name);
+    var person = await client.LookupAsync("12345678909");
 }
-catch (CPFHubException ex)
+catch (CPFHubNotFoundException)
 {
-    Console.WriteLine($"Error {ex.StatusCode}: {ex.Message}");
-    // 400 — Invalid CPF format
-    // 401 — Invalid or missing API key
-    // 404 — CPF not found
-    // 429 — Rate limit exceeded
-    // 500 — Server error
-    // 503 — Service temporarily unavailable
+    Console.WriteLine("Not found (not billed)");
 }
-```
-
----
-
-## Examples
-
-### ASP.NET Core — Dependency Injection
-
-```csharp
-// Program.cs
-builder.Services.AddCPFHub(options =>
+catch (CPFHubRateLimitException e)
 {
-    options.ApiKey = builder.Configuration["CPFHub:ApiKey"];
-});
-```
-
-```csharp
-// OnboardingController.cs
-[ApiController]
-[Route("[controller]")]
-public class OnboardingController : ControllerBase
+    Console.WriteLine($"Retry in {e.RetryAfter}s");
+}
+catch (CPFHubException e)
 {
-    private readonly ICPFHubClient _cpfHub;
-
-    public OnboardingController(ICPFHubClient cpfHub)
-    {
-        _cpfHub = cpfHub;
-    }
-
-    [HttpGet("{cpf}")]
-    public async Task<IActionResult> Verify(string cpf, CancellationToken ct)
-    {
-        var result = await _cpfHub.LookupAsync(cpf, ct);
-        return Ok(new { result.Name, result.Gender });
-    }
+    Console.WriteLine($"{e.Status}: {e.Message}");
 }
 ```
 
-```json
-// appsettings.json
-{
-  "CPFHub": {
-    "ApiKey": "YOUR_API_KEY"
-  }
-}
-```
+Every API error exposes the HTTP status, the API message (Portuguese) and, on `429`, the `Retry-After` seconds. Branch on the status, not the text.
 
-### Minimal API
+| Status | Error | Meaning | Billed? |
+|---|---|---|---|
+| 400 | `CPFHubBadRequestException` | Invalid CPF or birth date | No |
+| 401 | `CPFHubAuthenticationException` | Missing or invalid API key | No |
+| 403 | `CPFHubForbiddenException` | Out of credits (plan without overage, e.g. Free) or account inactive | No |
+| 404 | `CPFHubNotFoundException` | CPF not found | No |
+| 422 | `CPFHubUnprocessableException` | Wrong check digit; on real time, Receita refused (e.g. birth date mismatch) | No |
+| 429 | `CPFHubRateLimitException` | Rate limit (default 30/min simple, 5/min real time); wait `RetryAfter` seconds | No |
+| 5xx | `CPFHubServerException` | Temporary failure | No |
+| — | `CPFHubTimeoutException` | Timeout (real time: 60 s by default) | Real time: maybe |
 
-```csharp
-var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddCPFHub(o => o.ApiKey = builder.Configuration["CPFHub:ApiKey"]);
+Invalid input (a CPF without 11 digits, an unknown date format, an empty or oversized batch) throws `ArgumentException` before any request.
 
-var app = builder.Build();
+Options: `new CPFHubClient(httpClient, new CPFHubOptions { ApiKey = "...", Timeout = TimeSpan.FromSeconds(30), RealtimeTimeout = TimeSpan.FromSeconds(60) })` or `services.AddCPFHub(o => { o.ApiKey = "..."; })`.
 
-app.MapGet("/cpf/{cpf}", async (string cpf, ICPFHubClient client) =>
-{
-    var result = await client.LookupAsync(cpf);
-    return Results.Ok(result);
-});
+## Upgrading from 1.0.0
 
-app.Run();
-```
+1.0.0 called a wrong URL (`/v1`) with a Bearer token, so every call failed. In 2.0.0, `LookupAsync` throws `CPFHubNotFoundException` on 404 instead of returning null, all errors are `CPFHubException` subclasses, and `AddCPFHub` registers a typed `HttpClient` correctly.
 
-### F#
+## Pricing
 
-```fsharp
-open CPFHub
-
-let client = CPFHubClient("YOUR_API_KEY")
-let result = client.LookupAsync("00000000000") |> Async.AwaitTask |> Async.RunSynchronously
-printfn "%s" result.Name
-```
-
----
-
-## Rate Limits
-
-| Plan | Limit |
-|---|---|
-| Free | 1 request every 2 seconds · 50 requests/month |
-| Pro | 1 request per second · 1,000 requests/month |
-| Corporate | Custom |
-
-The SDK automatically retries on `429` with exponential backoff (up to 3 attempts).
-
----
-
-## Plans & Pricing
-
-| Plan | Price | Included | Extra |
-|------|-------|----------|-------|
-| **Free** | R$ 0/month | 50 lookups | — |
-| **Pro** | R$ 149/month | 1,000 lookups | R$ 0,15/lookup |
-| **Corporate** | Custom | Custom | Custom |
-
-[View full pricing at cpfhub.io →](https://cpfhub.io#pricing)
-
----
-
-## Requirements
-
-- .NET 6+
-- Compatible with C#, F#, and VB.NET
-
----
+Free: 50 credits/month, no card (SLA 95%). Pro: monthly credit tiers, e.g. R$ 149/month for 1,000 credits (SLA 99%). Corporate: custom (SLA 99.9%). Simple lookup = 1 credit, real time = 1.5 credits. [cpfhub.io/precos](https://www.cpfhub.io/precos)
 
 ## Links
 
-- [Documentation](https://cpfhub.io/documentacao)
-- [Dashboard](https://app.cpfhub.io)
-- [NuGet Package](https://www.nuget.org/packages/CPFHub)
-- [Status Page](https://app.cpfhub.io/status)
-- [Pricing](https://cpfhub.io#pricing)
-- [LGPD Compliance](https://cpfhub.io/lgpd)
-- [OpenAPI Specification](https://github.com/cpfhub/cpfhub-openapi/blob/main/openapi.yaml)
-- [MCP Server (AI Agents)](https://github.com/cpfhub/cpfhub-mcp)
+[Free API key](https://app.cpfhub.io) · [Docs](https://www.cpfhub.io/documentacao) · [Real-time docs](https://www.cpfhub.io/documentacao/referencia/cpf-tempo-real) · [OpenAPI](https://www.cpfhub.io/openapi.yaml) · [MCP server for AI agents](https://github.com/cpfhub/cpfhub-mcp) · [Status](https://app.cpfhub.io/status) · [Changelog](CHANGELOG.md) · suporte@cpfhub.io
 
----
+CPFHub does not offer CNPJ, address, mother's name, reverse (name → CPF) lookup or biometrics.
 
 ## License
 
-MIT © [CPFHub.io](https://cpfhub.io)
+MIT
 
 ---
 
-# Português
+## 🇧🇷 Português
 
-[🇺🇸 English](#cpfhub-dotnet-net-sdk-for-cpfhubio) | 🇧🇷 **Português**
+SDK oficial em .NET (C#) da [CPFHub.io](https://www.cpfhub.io), a API de consulta de CPF:
 
-**SDK .NET oficial para [CPFHub.io](https://cpfhub.io) — API de Consulta de CPF Brasileiro**
-
----
-
-## O que é o CPFHub.io?
-
-O CPFHub.io é uma API REST que retorna nome, gênero e data de nascimento de qualquer CPF brasileiro — em ~300ms, com 99,9% de uptime e total conformidade com a LGPD.
-
-**10M+ CPFs consultados · 1.300+ empresas ativas · 99,9% uptime**
-
----
-
-## Instalação
-
-```bash
-dotnet add package CPFHub
-```
-
-Ou via o NuGet Package Manager:
-
-```
-Install-Package CPFHub
-```
-
----
-
-## Início Rápido
+- **Consulta Simples:** nome, gênero e data de nascimento. Cerca de 150 ms (tempo típico, não é SLA). 1 crédito por CPF encontrado.
+- **Consulta em Tempo Real na Receita Federal:** situação cadastral, ano do óbito e comprovante. Cerca de 1 segundo (tempo típico, não é SLA). 1,5 crédito, só quando dá certo. Exige a data de nascimento.
+- Também tem lote (até 10.000 CPFs) e saldo.
 
 ```csharp
-using CPFHub;
+var client = new CPFHubClient(new HttpClient(), "SUA_API_KEY");
 
-var client = new CPFHubClient("SUA_CHAVE_DE_API");
-
-var result = await client.LookupAsync("00000000000");
-
-Console.WriteLine(result.Name);      // "Fulano de Tal"
-Console.WriteLine(result.Gender);    // "M"
-Console.WriteLine(result.BirthDate); // "15/06/1990"
+var pessoa = await client.LookupAsync("123.456.789-09");                  // Consulta Simples
+var r = await client.LookupRealtimeAsync("12345678909", "15/06/1990");   // Tempo Real na Receita
+Console.WriteLine($"{pessoa.Name} {r.Situation} {r.DeathYear}");    // DeathYear null não prova que a pessoa está viva
 ```
 
-Obtenha sua chave de API gratuita em [app.cpfhub.io](https://app.cpfhub.io) — sem cartão de crédito.
-
----
-
-## Exemplo curl
-
-```bash
-curl -X GET "https://api.cpfhub.io/cpf/12345678909" \
-  -H "x-api-key: SUA_CHAVE_DE_API"
-```
-
-**Resposta:**
-
-```json
-{
-  "success": true,
-  "data": {
-    "cpf": "12345678909",
-    "name": "Fulano de Tal",
-    "nameUpper": "FULANO DE TAL",
-    "gender": "M",
-    "birthDate": "15/06/1990",
-    "day": 15,
-    "month": 6,
-    "year": 1990
-  }
-}
-```
-
----
-
-## Referência da API
-
-### `new CPFHubClient(string apiKey, CPFHubOptions? options = null)`
-
-```csharp
-var options = new CPFHubOptions
-{
-    Timeout = TimeSpan.FromSeconds(5),
-    BaseUrl = "https://api.cpfhub.io"
-};
-
-var client = new CPFHubClient("SUA_CHAVE_DE_API", options);
-```
-
-### `client.LookupAsync(string cpf, CancellationToken ct = default) → Task<CPFResult>`
-
-Consulta um CPF e retorna os dados de identidade associados.
-
-Aceita CPF com ou sem formatação (`000.000.000-00` ou `00000000000`).
-
-#### Propriedades de `CPFResult`
-
-| Propriedade | Tipo | Descrição |
-|-------------|------|-----------|
-| `Cpf` | `string` | CPF (apenas dígitos) |
-| `Name` | `string` | Nome completo — `"Fulano de Tal"` |
-| `NameUpper` | `string` | Nome completo em maiúsculas |
-| `Gender` | `string` | `"M"` ou `"F"` |
-| `BirthDate` | `string` | Data de nascimento — `"DD/MM/YYYY"` |
-| `Day` | `int` | Dia de nascimento |
-| `Month` | `int` | Mês de nascimento |
-| `Year` | `int` | Ano de nascimento |
-
----
-
-## Tratamento de Erros
-
-```csharp
-using CPFHub;
-using CPFHub.Exceptions;
-
-var client = new CPFHubClient("SUA_CHAVE_DE_API");
-
-try
-{
-    var result = await client.LookupAsync("00000000000");
-    Console.WriteLine(result.Name);
-}
-catch (CPFHubException ex)
-{
-    Console.WriteLine($"Erro {ex.StatusCode}: {ex.Message}");
-    // 400 — Formato de CPF inválido
-    // 401 — Chave de API inválida ou ausente
-    // 404 — CPF não encontrado
-    // 429 — Limite de requisições excedido
-    // 500 — Erro no servidor
-    // 503 — Serviço temporariamente indisponível
-}
-```
-
----
-
-## Exemplos
-
-### ASP.NET Core — Injeção de Dependência
-
-```csharp
-// Program.cs
-builder.Services.AddCPFHub(options =>
-{
-    options.ApiKey = builder.Configuration["CPFHub:ApiKey"];
-});
-```
-
-```csharp
-// OnboardingController.cs
-[ApiController]
-[Route("[controller]")]
-public class OnboardingController : ControllerBase
-{
-    private readonly ICPFHubClient _cpfHub;
-
-    public OnboardingController(ICPFHubClient cpfHub)
-    {
-        _cpfHub = cpfHub;
-    }
-
-    [HttpGet("{cpf}")]
-    public async Task<IActionResult> Verify(string cpf, CancellationToken ct)
-    {
-        var result = await _cpfHub.LookupAsync(cpf, ct);
-        return Ok(new { result.Name, result.Gender });
-    }
-}
-```
-
-```json
-// appsettings.json
-{
-  "CPFHub": {
-    "ApiKey": "SUA_CHAVE_DE_API"
-  }
-}
-```
-
-### Minimal API
-
-```csharp
-var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddCPFHub(o => o.ApiKey = builder.Configuration["CPFHub:ApiKey"]);
-
-var app = builder.Build();
-
-app.MapGet("/cpf/{cpf}", async (string cpf, ICPFHubClient client) =>
-{
-    var result = await client.LookupAsync(cpf);
-    return Results.Ok(result);
-});
-
-app.Run();
-```
-
-### F#
-
-```fsharp
-open CPFHub
-
-let client = CPFHubClient("SUA_CHAVE_DE_API")
-let result = client.LookupAsync("00000000000") |> Async.AwaitTask |> Async.RunSynchronously
-printfn "%s" result.Name
-```
-
----
-
-## Limites de Requisição
-
-| Plano | Limite |
-|---|---|
-| Gratuito | 1 requisição a cada 2 segundos · 50 requisições/mês |
-| Pro | 1 requisição por segundo · 1.000 requisições/mês |
-| Corporativo | Personalizado |
-
-O SDK faz retry automático no erro `429` com backoff exponencial (até 3 tentativas).
-
----
-
-## Planos e Preços
-
-| Plano | Preço | Incluído | Extra |
-|-------|-------|----------|-------|
-| **Gratuito** | R$ 0/mês | 50 consultas | — |
-| **Pro** | R$ 149/mês | 1.000 consultas | R$ 0,15/consulta |
-| **Corporativo** | Personalizado | Personalizado | Personalizado |
-
-[Ver preços completos em cpfhub.io →](https://cpfhub.io#pricing)
-
----
-
-## Requisitos
-
-- .NET 6+
-- Compatível com C#, F# e VB.NET
-
----
-
-## Links
-
-- [Documentação](https://cpfhub.io/documentacao)
-- [Dashboard](https://app.cpfhub.io)
-- [NuGet Package](https://www.nuget.org/packages/CPFHub)
-- [Página de Status](https://app.cpfhub.io/status)
-- [Preços](https://cpfhub.io#pricing)
-- [Conformidade LGPD](https://cpfhub.io/lgpd)
-- [Especificação OpenAPI](https://github.com/cpfhub/cpfhub-openapi/blob/main/openapi.yaml)
-- [Servidor MCP (Agentes de IA)](https://github.com/cpfhub/cpfhub-mcp)
-
----
-
-## Licença
-
-MIT © [CPFHub.io](https://cpfhub.io)
+O SDK não repete chamadas sozinho. Data de nascimento divergente (422), 429, 502 e 503 não são cobrados. Depois de um timeout na consulta em tempo real, confira o saldo antes de tentar de novo. Plano grátis com 50 créditos por mês, sem cartão: [app.cpfhub.io](https://app.cpfhub.io).
