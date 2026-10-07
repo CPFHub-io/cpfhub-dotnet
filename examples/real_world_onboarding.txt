@@ -1,1 +1,37 @@
-// Real world onboarding example for cpfhub-dotnet
+// Sign-up check with a real-time Receita Federal lookup (ASP.NET Core Minimal API).
+// Kept as .txt so it is not compiled into the library.
+// dotnet new web -n Onboarding && cd Onboarding && dotnet add package CPFHub
+// Paste into Program.cs and run: CPFHUB_API_KEY=your_key dotnet run
+
+using CPFHub;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddCPFHub(Environment.GetEnvironmentVariable("CPFHUB_API_KEY")!);
+var app = builder.Build();
+
+app.MapPost("/api/onboarding/verify", async (VerifyRequest req, ICPFHubClient cpfhub) =>
+{
+    try
+    {
+        // 1.5 credits, only on success; about 1 s typical; 60 s client timeout.
+        var r = await cpfhub.LookupRealtimeAsync(req.Cpf, req.BirthDate);
+        // Decide on Situation. DeathYear null is NOT proof of life.
+        return Results.Ok(new { approved = r.IsRegular, situation = r.Situation, name = r.Name });
+    }
+    catch (CPFHubUnprocessableException)
+    {
+        return Results.UnprocessableEntity(new { reason = "birth_date_mismatch" }); // not billed
+    }
+    catch (CPFHubTimeoutException)
+    {
+        return Results.StatusCode(504); // may have been billed: do not retry automatically
+    }
+    catch (CPFHubException e)
+    {
+        return Results.Problem($"verification_failed ({e.Status})", statusCode: 502);
+    }
+});
+
+app.Run();
+
+record VerifyRequest(string Cpf, string BirthDate); // BirthDate as DD/MM/AAAA

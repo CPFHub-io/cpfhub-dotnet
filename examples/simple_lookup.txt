@@ -1,1 +1,24 @@
-// Simple lookup example for cpfhub-dotnet
+// Simple lookup example for cpfhub-dotnet (kept as .txt so it is not compiled into the library).
+// dotnet new console -n CpfDemo && cd CpfDemo && dotnet add package CPFHub
+// Paste into Program.cs and run: CPFHUB_API_KEY=your_key dotnet run -- 12345678909
+
+using CPFHub;
+
+var client = new CPFHubClient(new HttpClient(), Environment.GetEnvironmentVariable("CPFHUB_API_KEY")!);
+var cpf = args.Length > 0 ? args[0] : "12345678909";
+
+try
+{
+    var person = await client.LookupAsync(cpf); // 1 credit if found
+    Console.WriteLine($"Name: {person.Name}");
+    Console.WriteLine($"Gender: {person.Gender}");
+    Console.WriteLine($"Birth date: {person.BirthDate}");
+}
+catch (CPFHubNotFoundException)
+{
+    Console.WriteLine("CPF not found (not billed)");
+}
+catch (CPFHubException e)
+{
+    Console.WriteLine($"Error {e.Status}: {e.Message}");
+}
