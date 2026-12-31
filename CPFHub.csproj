@@ -16,11 +16,11 @@
     <Product>CPFHub .NET SDK</Product>
     <Description>Official .NET SDK for the CPFHub.io Brazilian CPF API: simple lookup (name, gender, birth date) and real-time Receita Federal check (situação cadastral, death year). ASP.NET Core DI support.</Description>
     <PackageTags>cpf;cpf-api;api-cpf;consulta-cpf;cpf-lookup;cpf-validation;situacao-cadastral;receita-federal;brazil;brasil;cpfhub;sdk;fraud-prevention;onboarding;dotnet;csharp;aspnetcore</PackageTags>
-    <PackageProjectUrl>https://github.com/cpfhub/cpfhub-dotnet</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/CPFHub-io/cpfhub-dotnet</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>https://github.com/cpfhub/cpfhub-dotnet/blob/main/CHANGELOG.md</PackageReleaseNotes>
-    <RepositoryUrl>https://github.com/cpfhub/cpfhub-dotnet</RepositoryUrl>
+    <PackageReleaseNotes>https://github.com/CPFHub-io/cpfhub-dotnet/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <RepositoryUrl>https://github.com/CPFHub-io/cpfhub-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <Copyright>Copyright © CPFHub.io</Copyright>
   </PropertyGroup>
