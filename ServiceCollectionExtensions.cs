@@ -14,6 +14,9 @@ public static class ServiceCollectionExtensions
         var options = new CPFHubOptions();
         configure(options);
         services.AddSingleton(options);
-        return services.AddHttpClient<ICPFHubClient, CPFHubClient>();
+        return services.AddHttpClient<ICPFHubClient, CPFHubClient>()
+            .ConfigurePrimaryHttpMessageHandler(CPFHubClient.CreateHandler)
+            // The default loggers write the request URL, which contains the CPF.
+            .RemoveAllLoggers();
     }
 }
