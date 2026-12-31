@@ -10,11 +10,13 @@ public record CPFHubResponse
     [JsonPropertyName("nameUpper")] public string NameUpper { get; init; } = string.Empty;
     /// <summary>"M", "F" or null when not available.</summary>
     [JsonPropertyName("gender")] public string? Gender { get; init; }
-    /// <summary>DD/MM/AAAA</summary>
-    [JsonPropertyName("birthDate")] public string BirthDate { get; init; } = string.Empty;
-    [JsonPropertyName("day")] public int Day { get; init; }
-    [JsonPropertyName("month")] public int Month { get; init; }
-    [JsonPropertyName("year")] public int Year { get; init; }
+    /// <summary>DD/MM/AAAA, or null when not available (Day, Month and Year are null too).</summary>
+    [JsonPropertyName("birthDate")] public string? BirthDate { get; init; }
+    [JsonPropertyName("day")] public int? Day { get; init; }
+    [JsonPropertyName("month")] public int? Month { get; init; }
+    [JsonPropertyName("year")] public int? Year { get; init; }
+    /// <summary>"birth_date_unavailable" when the birth date is not available.</summary>
+    [JsonPropertyName("birthDateWarning")] public string? BirthDateWarning { get; init; }
 }
 
 /// <summary>Consulta em Tempo Real result (POST /cpf/realtime).</summary>

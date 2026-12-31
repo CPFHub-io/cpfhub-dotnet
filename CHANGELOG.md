@@ -8,6 +8,8 @@
 - New: typed exceptions (`CPFHubBadRequestException`, `CPFHubAuthenticationException`, `CPFHubForbiddenException`, `CPFHubNotFoundException`, `CPFHubUnprocessableException`, `CPFHubRateLimitException` with `RetryAfter`, `CPFHubServerException`, `CPFHubTimeoutException`).
 - Breaking: `LookupAsync` throws `CPFHubNotFoundException` on 404 instead of returning null. `CPFHubResponse.Gender` is nullable.
 - Fixed `AddCPFHub` (typed `HttpClient`); new `AddCPFHub(Action<CPFHubOptions>)`. The client no longer mutates `HttpClient.DefaultRequestHeaders`.
+- Breaking: `CPFHubResponse.BirthDate`, `Day`, `Month` and `Year` are nullable; new `BirthDateWarning`. A CPF without a birth date used to fail to deserialize.
+- Security: `AddCPFHub` and the new constructors without `HttpClient` do not follow redirects, so `x-api-key` never reaches another host. `AddCPFHub` no longer logs the request URL, which contains the CPF.
 - Targets .NET 6 and .NET 8. NuGet publishing now happens only on version tags, after tests pass.
 
 ## 1.0.0

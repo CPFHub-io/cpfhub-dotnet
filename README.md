@@ -29,7 +29,7 @@ dotnet add package CPFHub
 ```csharp
 using CPFHub;
 
-var client = new CPFHubClient(new HttpClient(), Environment.GetEnvironmentVariable("CPFHUB_API_KEY")!);
+var client = new CPFHubClient(Environment.GetEnvironmentVariable("CPFHUB_API_KEY")!);
 
 var person = await client.LookupAsync("123.456.789-09");
 Console.WriteLine($"{person.Name} {person.Gender} {person.BirthDate}"); // Fulano de Tal M 15/06/1990
@@ -120,7 +120,7 @@ Every API error exposes the HTTP status, the API message (Portuguese) and, on `4
 
 Invalid input (a CPF without 11 digits, an unknown date format, an empty or oversized batch) throws `ArgumentException` before any request.
 
-Options: `new CPFHubClient(httpClient, new CPFHubOptions { ApiKey = "...", Timeout = TimeSpan.FromSeconds(30), RealtimeTimeout = TimeSpan.FromSeconds(60) })` or `services.AddCPFHub(o => { o.ApiKey = "..."; })`.
+Options: `new CPFHubClient(new CPFHubOptions { ApiKey = "...", Timeout = TimeSpan.FromSeconds(30), RealtimeTimeout = TimeSpan.FromSeconds(60) })` or `services.AddCPFHub(o => { o.ApiKey = "..."; })`.
 
 ## Upgrading from 1.0.0
 
@@ -151,7 +151,7 @@ SDK oficial em .NET (C#) da [CPFHub.io](https://www.cpfhub.io), a API de consult
 - Também tem lote (até 10.000 CPFs) e saldo.
 
 ```csharp
-var client = new CPFHubClient(new HttpClient(), "SUA_API_KEY");
+var client = new CPFHubClient("SUA_API_KEY");
 
 var pessoa = await client.LookupAsync("123.456.789-09");                  // Consulta Simples
 var r = await client.LookupRealtimeAsync("12345678909", "15/06/1990");   // Tempo Real na Receita

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using CPFHub;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace CPFHub.Tests;
@@ -231,4 +232,65 @@ public class CPFHubClientTests
         var client = Assert.IsType<CPFHubClient>(sp.GetRequiredService<ICPFHubClient>());
         Assert.Equal("di-key", client.Options.ApiKey);
     }
+
+    [Fact]
+    public async Task Lookup_WithoutBirthDate()
+    {
+        var (client, _) = Make(s => s.Respond(HttpStatusCode.OK,
+            """{"success":true,"data":{"cpf":"12345678909","name":"Fulano de Tal","gender":null,"birthDate":null,"day":null,"month":null,"year":null,"birthDateWarning":"birth_date_unavailable"}}"""));
+        var p = await client.LookupAsync("12345678909");
+        Assert.Null(p.BirthDate);
+        Assert.Null(p.Year);
+        Assert.Equal("birth_date_unavailable", p.BirthDateWarning);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DoesNotFollowRedirectsOrLogTheCpf(bool useDependencyInjection)
+    {
+        var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        using var server = new HttpListener();
+        server.Prefixes.Add($"http://localhost:{port}/");
+        server.Start();
+        var calls = 0;
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                var context = await server.GetContextAsync();
+                Interlocked.Increment(ref calls);
+                context.Response.StatusCode = 307;
+                context.Response.RedirectLocation = $"http://localhost:{port}/other";
+                context.Response.Close();
+            }
+        });
+
+        var logs = new LogCollector();
+        var options = new CPFHubOptions { ApiKey = "test-key", BaseUrl = $"http://localhost:{port}" };
+        var collection = new ServiceCollection();
+        collection.AddLogging(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(logs));
+        collection.AddCPFHub(o => { o.ApiKey = options.ApiKey; o.BaseUrl = options.BaseUrl; });
+        using var services = collection.BuildServiceProvider();
+        ICPFHubClient client = useDependencyInjection ? services.GetRequiredService<ICPFHubClient>() : new CPFHubClient(options);
+
+        var error = await Assert.ThrowsAnyAsync<CPFHubException>(() => client.LookupAsync("12345678909"));
+        Assert.DoesNotContain("12345678909", error.Message);
+        Assert.Equal(1, calls);
+        Assert.DoesNotContain(logs.Messages, m => m.Contains("12345678909"));
+    }
+}
+
+internal sealed class LogCollector : ILoggerProvider, ILogger
+{
+    public System.Collections.Concurrent.ConcurrentQueue<string> Messages { get; } = new();
+    public ILogger CreateLogger(string categoryName) => this;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull { Messages.Enqueue(state.ToString() ?? ""); return null; }
+    public bool IsEnabled(LogLevel logLevel) => true;
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        Messages.Enqueue(formatter(state, exception));
+    public void Dispose() { }
 }

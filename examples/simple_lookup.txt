@@ -4,7 +4,7 @@
 
 using CPFHub;
 
-var client = new CPFHubClient(new HttpClient(), Environment.GetEnvironmentVariable("CPFHUB_API_KEY")!);
+var client = new CPFHubClient(Environment.GetEnvironmentVariable("CPFHUB_API_KEY")!);
 var cpf = args.Length > 0 ? args[0] : "12345678909";
 
 try

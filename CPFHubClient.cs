@@ -58,6 +58,19 @@ public class CPFHubClient : ICPFHubClient
     private readonly HttpClient _http;
     private readonly CPFHubOptions _options;
 
+    /// <summary>Recommended without dependency injection: does not follow redirects. Reuse the instance.</summary>
+    public CPFHubClient(string apiKey)
+        : this(new CPFHubOptions { ApiKey = apiKey })
+    {
+    }
+
+    /// <summary>Recommended without dependency injection: does not follow redirects. Reuse the instance.</summary>
+    public CPFHubClient(CPFHubOptions options)
+        : this(new HttpClient(CreateHandler()) { Timeout = System.Threading.Timeout.InfiniteTimeSpan }, options)
+    {
+    }
+
+    /// <summary>With your own HttpClient, set AllowAutoRedirect = false in its handler: .NET resends x-api-key on redirects.</summary>
     public CPFHubClient(HttpClient httpClient, string apiKey)
         : this(httpClient, new CPFHubOptions { ApiKey = apiKey })
     {
@@ -75,6 +88,10 @@ public class CPFHubClient : ICPFHubClient
     }
 
     public CPFHubOptions Options => _options;
+
+    // A redirect would send x-api-key to another host.
+    internal static SocketsHttpHandler CreateHandler() =>
+        new() { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
 
     public Task<CPFHubResponse> LookupAsync(string cpf, CancellationToken cancellationToken = default) =>
         SendAsync<CPFHubResponse>(HttpMethod.Get, $"/cpf/{NormalizeCpf(cpf)}", null, _options.Timeout, false, cancellationToken);
