@@ -124,7 +124,7 @@ public class CPFHubClient : ICPFHubClient
 
     public async Task<BulkStatus> BulkWaitAsync(string jobId, TimeSpan? interval = null, CancellationToken cancellationToken = default)
     {
-        var delay = interval ?? TimeSpan.FromSeconds(2);
+        var delay = interval ?? TimeSpan.FromSeconds(5);
         while (true)
         {
             var status = await BulkStatusAsync(jobId, cancellationToken).ConfigureAwait(false);
