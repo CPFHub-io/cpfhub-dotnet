@@ -13,7 +13,7 @@ app.MapPost("/api/onboarding/verify", async (VerifyRequest req, ICPFHubClient cp
 {
     try
     {
-        // 1.5 credits, only on success; about 1 s typical; 60 s client timeout.
+        // 1.5 credits, only on success; 60 s client timeout.
         var r = await cpfhub.LookupRealtimeAsync(req.Cpf, req.BirthDate);
         // Decide on Situation. DeathYear null is NOT proof of life.
         return Results.Ok(new { approved = r.IsRegular, situation = r.Situation, name = r.Name });
